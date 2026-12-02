@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -11,44 +12,57 @@ use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'nrp_nip' => ['required', 'string', 'max:50'],
             'password' => ['required', 'string'],
         ];
     }
 
+    public function messages(): array
+    {
+        return [
+            'nrp_nip.required' => 'NRP/NIM/NIP wajib diisi.',
+            'password.required' => 'Password wajib diisi.',
+        ];
+    }
+
     /**
-     * Attempt to authenticate the request's credentials.
-     *
-     * @throws \Illuminate\Validation\ValidationException
+     * @throws ValidationException
      */
     public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
 
+        $nrpNip = trim((string) $this->input('nrp_nip'));
+
+        $existingUser = User::where('nrp_nip', $nrpNip)->first();
+        if ($existingUser && ! $existingUser->is_active) {
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'nrp_nip' => 'Akun Anda sedang nonaktif. Hubungi administrator SIMARU.',
+            ]);
+        }
+
         if (! Auth::attempt([
-            ...$this->only('email', 'password'),
+            'nrp_nip' => $nrpNip,
+            'password' => (string) $this->input('password'),
             'is_active' => true,
         ], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => __('auth.failed'),
+                'nrp_nip' => 'NRP/NIM/NIP atau password yang Anda masukkan salah.',
             ]);
         }
 
@@ -56,9 +70,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Ensure the login request is not rate limited.
-     *
-     * @throws \Illuminate\Validation\ValidationException
+     * @throws ValidationException
      */
     public function ensureIsNotRateLimited(): void
     {
@@ -71,18 +83,12 @@ class LoginRequest extends FormRequest
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'email' => __('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            'nrp_nip' => "Terlalu banyak percobaan login. Silakan coba lagi dalam {$seconds} detik.",
         ]);
     }
 
-    /**
-     * Get the rate limiting throttle key for the request.
-     */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return Str::transliterate(Str::lower(trim((string) $this->string('nrp_nip'))).'|'.$this->ip());
     }
 }

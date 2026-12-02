@@ -1,33 +1,230 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { FormEvent } from 'react';
 import InputError from '@/components/input-error';
-import { User } from '@/types';
+import { User, UserKategori, UserRole } from '@/types';
 
-type FormData = { name: string; email: string; password: string; password_confirmation: string; role: 'admin' | 'user'; is_active: boolean; };
-interface Props { mode: 'create' | 'edit'; user?: Pick<User, 'id' | 'name' | 'email' | 'role' | 'is_active'>; }
+type FormData = {
+    name: string;
+    nrp_nip: string;
+    email: string;
+    password: string;
+    password_confirmation: string;
+    role: UserRole;
+    kategori: UserKategori | '';
+    no_hp: string;
+    is_active: boolean;
+    must_change_password: boolean;
+};
+
+interface Props {
+    mode: 'create' | 'edit';
+    user?: Pick<User, 'id' | 'name' | 'nrp_nip' | 'email' | 'role' | 'kategori' | 'no_hp' | 'is_active' | 'must_change_password'>;
+}
 
 export default function UserForm({ mode, user }: Props) {
-    const form = useForm<FormData>({ name: user?.name ?? '', email: user?.email ?? '', password: '', password_confirmation: '', role: user?.role ?? 'user', is_active: user?.is_active ?? true });
+    const form = useForm<FormData>({
+        name: user?.name ?? '',
+        nrp_nip: user?.nrp_nip ?? '',
+        email: user?.email ?? '',
+        password: '',
+        password_confirmation: '',
+        role: user?.role ?? 'user',
+        kategori: user?.kategori ?? 'mahasiswa',
+        no_hp: user?.no_hp ?? '',
+        is_active: user?.is_active ?? true,
+        must_change_password: user?.must_change_password ?? true,
+    });
+
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (mode === 'create') form.post(route('admin.users.store'));
-        else if (user) form.put(route('admin.users.update', user.id));
+        if (mode === 'create') {
+            form.post(route('admin.users.store'));
+        } else if (user) {
+            form.put(route('admin.users.update', user.id));
+        }
     };
-    const labelClass = 'mb-2 block text-sm font-medium text-slate-700';
-    const fieldClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm shadow-sm outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/15';
+
+    const labelClass = 'mb-1.5 block text-sm font-medium text-slate-700';
+    const fieldClass =
+        'h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm shadow-sm outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/15';
 
     return (
         <form onSubmit={submit} className="space-y-6">
             <div className="grid gap-5 sm:grid-cols-2">
-                <div><label htmlFor="name" className={labelClass}>Nama lengkap</label><input id="name" value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} className={fieldClass} autoFocus /><InputError message={form.errors.name} /></div>
-                <div><label htmlFor="email" className={labelClass}>Email</label><input id="email" type="email" value={form.data.email} onChange={(event) => form.setData('email', event.target.value)} className={fieldClass} autoComplete="email" /><InputError message={form.errors.email} /></div>
-                <div><label htmlFor="password" className={labelClass}>{mode === 'create' ? 'Password' : 'Password baru (opsional)'}</label><input id="password" type="password" value={form.data.password} onChange={(event) => form.setData('password', event.target.value)} className={fieldClass} autoComplete="new-password" placeholder={mode === 'edit' ? 'Kosongkan jika tidak diganti' : 'Minimal 10 karakter'} /><InputError message={form.errors.password} /></div>
-                <div><label htmlFor="password_confirmation" className={labelClass}>Konfirmasi password</label><input id="password_confirmation" type="password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} className={fieldClass} autoComplete="new-password" /><InputError message={form.errors.password_confirmation} /></div>
-                <div><label htmlFor="role" className={labelClass}>Role</label><select id="role" value={form.data.role} onChange={(event) => form.setData('role', event.target.value as 'admin' | 'user')} className={fieldClass}><option value="user">User</option><option value="admin">Admin</option></select><InputError message={form.errors.role} /></div>
-                {mode === 'edit' && <div className="flex items-end"><label className="flex h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 text-sm shadow-sm"><input type="checkbox" checked={form.data.is_active} onChange={(event) => form.setData('is_active', event.target.checked)} className="size-4 rounded border-slate-300 text-cyan-700 focus:ring-cyan-600" />Akun aktif</label><InputError message={form.errors.is_active} /></div>}
+                <div>
+                    <label htmlFor="name" className={labelClass}>
+                        Nama Lengkap <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                        id="name"
+                        value={form.data.name}
+                        onChange={(e) => form.setData('name', e.target.value)}
+                        className={fieldClass}
+                        autoFocus
+                        placeholder="Nama lengkap sesuai identitas"
+                    />
+                    <InputError message={form.errors.name} />
+                </div>
+
+                <div>
+                    <label htmlFor="nrp_nip" className={labelClass}>
+                        NRP / NIM / NIP (Kredensial Login) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                        id="nrp_nip"
+                        value={form.data.nrp_nip}
+                        onChange={(e) => form.setData('nrp_nip', e.target.value)}
+                        className={fieldClass}
+                        placeholder="Contoh: 5025231001 atau 19850101..."
+                    />
+                    <InputError message={form.errors.nrp_nip} />
+                </div>
+
+                <div>
+                    <label htmlFor="email" className={labelClass}>
+                        Email (Opsional)
+                    </label>
+                    <input
+                        id="email"
+                        type="email"
+                        value={form.data.email}
+                        onChange={(e) => form.setData('email', e.target.value)}
+                        className={fieldClass}
+                        placeholder="nama@simaru.ac.id"
+                    />
+                    <InputError message={form.errors.email} />
+                </div>
+
+                <div>
+                    <label htmlFor="no_hp" className={labelClass}>
+                        No. HP / WhatsApp
+                    </label>
+                    <input
+                        id="no_hp"
+                        value={form.data.no_hp}
+                        onChange={(e) => form.setData('no_hp', e.target.value)}
+                        className={fieldClass}
+                        placeholder="08xxxxxxxxxx"
+                    />
+                    <InputError message={form.errors.no_hp} />
+                </div>
+
+                <div>
+                    <label htmlFor="role" className={labelClass}>
+                        Role Sistem <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                        id="role"
+                        value={form.data.role}
+                        onChange={(e) => form.setData('role', e.target.value as UserRole)}
+                        className={fieldClass}
+                    >
+                        <option value="user">User (Peminjam)</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                    <InputError message={form.errors.role} />
+                </div>
+
+                <div>
+                    <label htmlFor="kategori" className={labelClass}>
+                        Kategori Pengguna {form.data.role === 'user' && <span className="text-rose-500">*</span>}
+                    </label>
+                    <select
+                        id="kategori"
+                        value={form.data.kategori}
+                        onChange={(e) => form.setData('kategori', e.target.value as UserKategori | '')}
+                        className={fieldClass}
+                    >
+                        {form.data.role === 'admin' && <option value="">— Tidak ada —</option>}
+                        <option value="mahasiswa">Mahasiswa</option>
+                        <option value="dosen">Dosen</option>
+                        <option value="tendik">Tendik</option>
+                        <option value="organisasi">Organisasi (HIMA / UKM)</option>
+                    </select>
+                    <InputError message={form.errors.kategori} />
+                </div>
+
+                <div>
+                    <label htmlFor="password" className={labelClass}>
+                        {mode === 'create' ? 'Password Awal *' : 'Password Baru (Opsional)'}
+                    </label>
+                    <input
+                        id="password"
+                        type="password"
+                        value={form.data.password}
+                        onChange={(e) => form.setData('password', e.target.value)}
+                        className={fieldClass}
+                        autoComplete="new-password"
+                        placeholder={mode === 'edit' ? 'Kosongkan jika tidak diganti' : 'Min. 8 karakter (A-Z, a-z, 0-9)'}
+                    />
+                    <InputError message={form.errors.password} />
+                </div>
+
+                <div>
+                    <label htmlFor="password_confirmation" className={labelClass}>
+                        Konfirmasi Password
+                    </label>
+                    <input
+                        id="password_confirmation"
+                        type="password"
+                        value={form.data.password_confirmation}
+                        onChange={(e) => form.setData('password_confirmation', e.target.value)}
+                        className={fieldClass}
+                        autoComplete="new-password"
+                    />
+                    <InputError message={form.errors.password_confirmation} />
+                </div>
             </div>
-            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">Gunakan password minimal 10 karakter yang berisi huruf besar, huruf kecil, dan angka.</div>
-            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end"><a href={route('admin.users.index')} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</a><button type="submit" disabled={form.processing} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#10253f] px-5 text-sm font-semibold text-white hover:bg-[#183858] disabled:opacity-60">{form.processing ? 'Menyimpan...' : mode === 'create' ? 'Buat pengguna' : 'Simpan perubahan'}</button></div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm">
+                    <input
+                        type="checkbox"
+                        checked={form.data.must_change_password}
+                        onChange={(e) => form.setData('must_change_password', e.target.checked)}
+                        className="size-4 rounded border-slate-300 text-cyan-700 focus:ring-cyan-600"
+                    />
+                    <div>
+                        <p className="font-medium text-slate-800">Wajib ganti password saat login berikutnya</p>
+                        <p className="text-xs text-slate-500">Disarankan aktif untuk akun baru / reset password.</p>
+                    </div>
+                </label>
+
+                {mode === 'edit' && (
+                    <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm">
+                        <input
+                            type="checkbox"
+                            checked={form.data.is_active}
+                            onChange={(e) => form.setData('is_active', e.target.checked)}
+                            className="size-4 rounded border-slate-300 text-cyan-700 focus:ring-cyan-600"
+                        />
+                        <div>
+                            <p className="font-medium text-slate-800">Akun Aktif</p>
+                            <p className="text-xs text-slate-500">Nonaktifkan jika pengguna tidak lagi berhak masuk.</p>
+                        </div>
+                    </label>
+                )}
+            </div>
+
+            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs leading-5 text-blue-950">
+                Password minimal 8 karakter dengan kombinasi huruf besar, huruf kecil, dan angka. Akun berkategori <strong>Dosen</strong> dapat dipilih sebagai Dosen Penanggung Jawab oleh Mahasiswa/Organisasi.
+            </div>
+
+            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
+                <Link
+                    href={route('admin.users.index')}
+                    className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                    Batal
+                </Link>
+                <button
+                    type="submit"
+                    disabled={form.processing}
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#10253f] px-5 text-sm font-semibold text-white hover:bg-[#183858] disabled:opacity-60"
+                >
+                    {form.processing ? 'Menyimpan...' : mode === 'create' ? 'Buat Akun' : 'Simpan Perubahan'}
+                </button>
+            </div>
         </form>
     );
 }

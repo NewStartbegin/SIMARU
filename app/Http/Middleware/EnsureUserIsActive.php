@@ -17,7 +17,7 @@ class EnsureUserIsActive
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->withErrors([
-                'email' => 'Akun ini sedang nonaktif. Hubungi administrator SIMARU.',
+                'nrp_nip' => 'Akun Anda sedang nonaktif. Hubungi administrator SIMARU.',
             ]);
         }
 

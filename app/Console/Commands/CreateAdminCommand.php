@@ -15,7 +15,7 @@ class CreateAdminCommand extends Command
 
     public function handle(): int
     {
-        if (User::where('role', 'admin')->where('is_active', true)->exists()
+        if (User::where('role', User::ROLE_ADMIN)->where('is_active', true)->exists()
             && ! $this->confirm('An active Admin already exists. Create another Admin?', false)) {
             $this->info('No account was created.');
 
@@ -29,9 +29,21 @@ class CreateAdminCommand extends Command
         }
 
         do {
-            $email = strtolower(trim((string) $this->ask('Email address')));
-            $validEmail = filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
-            $emailExists = $validEmail && User::where('email', $email)->exists();
+            $nrpNip = trim((string) $this->ask('NRP/NIP'));
+            $validNrp = $nrpNip !== '';
+            $nrpExists = $validNrp && User::where('nrp_nip', $nrpNip)->exists();
+
+            if (! $validNrp) {
+                $this->error('NRP/NIP is required.');
+            } elseif ($nrpExists) {
+                $this->error('That NRP/NIP is already in use.');
+            }
+        } while (! $validNrp || $nrpExists);
+
+        do {
+            $email = strtolower(trim((string) $this->ask('Email address (optional, press Enter to skip)', '')));
+            $validEmail = $email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
+            $emailExists = $email !== '' && $validEmail && User::where('email', $email)->exists();
 
             if (! $validEmail) {
                 $this->error('Enter a valid email address.');
@@ -41,13 +53,13 @@ class CreateAdminCommand extends Command
         } while (! $validEmail || $emailExists);
 
         do {
-            $password = (string) $this->secret('Password (at least 10 characters, with upper, lower, and number)');
+            $password = (string) $this->secret('Password (at least 8 characters, with upper, lower, and number)');
             $confirmation = (string) $this->secret('Confirm password');
             $validator = Validator::make([
                 'password' => $password,
                 'password_confirmation' => $confirmation,
             ], [
-                'password' => ['required', 'confirmed', Password::min(10)->letters()->mixedCase()->numbers()],
+                'password' => ['required', 'confirmed', Password::min(8)->letters()->mixedCase()->numbers()],
             ], ['password.confirmed' => 'The password confirmation does not match.']);
 
             if ($validator->fails()) {
@@ -59,13 +71,16 @@ class CreateAdminCommand extends Command
 
         User::create([
             'name' => $name,
-            'email' => $email,
+            'nrp_nip' => $nrpNip,
+            'email' => $email !== '' ? $email : null,
             'password' => $password,
-            'role' => 'admin',
+            'role' => User::ROLE_ADMIN,
+            'kategori' => User::KATEGORI_TENDIK,
             'is_active' => true,
+            'must_change_password' => false,
         ]);
 
-        $this->info("Active Admin account created for {$email}.");
+        $this->info("Active Admin account created for NRP/NIP {$nrpNip}.");
 
         return self::SUCCESS;
     }
