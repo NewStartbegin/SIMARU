@@ -28,12 +28,14 @@ class BookingsController extends Controller
         $kategori = trim((string) $request->query('kategori', ''));
         $tanggalDari = trim((string) $request->query('tanggal_dari', ''));
         $tanggalSampai = trim((string) $request->query('tanggal_sampai', ''));
+        $perPageParam = (int) $request->query('per_page', 15);
+        $perPage = in_array($perPageParam, [10, 15, 25, 50], true) ? $perPageParam : 15;
 
         $bookings = Booking::with([
-            'user:id,name,nrp_nip,kategori,no_hp',
-            'room:id,kode,nama,tipe,kapasitas,status',
-            'dosenPj:id,name,nrp_nip',
-            'approver:id,name',
+            'user:id,name,nrp_nip,email,kategori,no_hp',
+            'room:id,kode,nama,tipe,lokasi,kapasitas,status',
+            'dosenPj:id,name,nrp_nip,email,no_hp',
+            'approver:id,name,nrp_nip',
         ])
             ->when($search !== '', fn ($query) => $query->where(function ($q) use ($search) {
                 $q->where('keperluan', 'like', "%{$search}%")
@@ -48,19 +50,45 @@ class BookingsController extends Controller
             ->orderByRaw("CASE WHEN status = 'menunggu' THEN 0 WHEN status = 'disetujui' THEN 1 ELSE 2 END")
             ->orderByDesc('tanggal')
             ->orderBy('jam_mulai')
-            ->paginate(15)
+            ->paginate($perPage)
             ->withQueryString();
 
+        // Deteksi konflik jadwal hanya untuk pengajuan berstatus menunggu pada halaman saat ini
+        $conflictsByBooking = [];
+        foreach ($bookings->items() as $item) {
+            if ($item->status === Booking::STATUS_MENUNGGU) {
+                $itemConflicts = $bookingService->findApprovedConflicts(
+                    $item->room_id,
+                    $item->tanggal->format('Y-m-d'),
+                    $item->jam_mulai,
+                    $item->jam_selesai,
+                    $item->id
+                )->load('user:id,name,nrp_nip');
+
+                if ($itemConflicts->isNotEmpty()) {
+                    $conflictsByBooking[$item->id] = $itemConflicts->values();
+                }
+            }
+        }
+
+        $statusCounts = Booking::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         $counts = [
-            'all' => Booking::count(),
-            'menunggu' => Booking::where('status', Booking::STATUS_MENUNGGU)->count(),
-            'disetujui' => Booking::where('status', Booking::STATUS_DISETUJUI)->count(),
-            'ditolak' => Booking::where('status', Booking::STATUS_DITOLAK)->count(),
-            'selesai' => Booking::where('status', Booking::STATUS_SELESAI)->count(),
+            'all' => (int) $statusCounts->sum(),
+            'menunggu' => (int) ($statusCounts[Booking::STATUS_MENUNGGU] ?? 0),
+            'disetujui' => (int) ($statusCounts[Booking::STATUS_DISETUJUI] ?? 0),
+            'selesai' => (int) ($statusCounts[Booking::STATUS_SELESAI] ?? 0),
+            'ditolak' => (int) ($statusCounts[Booking::STATUS_DITOLAK] ?? 0),
+            'dibatalkan' => (int) ($statusCounts[Booking::STATUS_DIBATALKAN] ?? 0),
+            'kedaluwarsa' => (int) ($statusCounts[Booking::STATUS_KEDALUWARSA] ?? 0),
         ];
 
         return Inertia::render('Admin/Bookings/Index', [
             'bookings' => $bookings,
+            'conflictsByBooking' => $conflictsByBooking,
             'rooms' => Room::orderBy('kode')->get(['id', 'kode', 'nama']),
             'counts' => $counts,
             'filters' => [
@@ -70,6 +98,7 @@ class BookingsController extends Controller
                 'kategori' => $kategori,
                 'tanggal_dari' => $tanggalDari,
                 'tanggal_sampai' => $tanggalSampai,
+                'per_page' => $perPage,
             ],
         ]);
     }
