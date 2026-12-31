@@ -1,6 +1,8 @@
 import { Link, useForm } from '@inertiajs/react';
-import { FormEvent } from 'react';
+import { FormEvent, useState } from 'react';
+import { Dices, Eye, EyeOff } from 'lucide-react';
 import InputError from '@/components/input-error';
+import { generateRandomPassword } from '@/lib/password';
 import { User, UserKategori, UserRole } from '@/types';
 
 type FormData = {
@@ -13,32 +15,36 @@ type FormData = {
     kategori: UserKategori | '';
     no_hp: string;
     is_active: boolean;
-    must_change_password: boolean;
 };
 
 interface Props {
     mode: 'create' | 'edit';
-    user?: Pick<User, 'id' | 'name' | 'nrp_nip' | 'email' | 'role' | 'kategori' | 'no_hp' | 'is_active' | 'must_change_password'>;
+    user?: Pick<User, 'id' | 'name' | 'nrp_nip' | 'email' | 'role' | 'kategori' | 'no_hp' | 'is_active'>;
+    onSuccess?: (password: string, name: string, nrpNip: string) => void;
+    onCancel?: () => void;
 }
 
-export default function UserForm({ mode, user }: Props) {
+export default function UserForm({ mode, user, onSuccess, onCancel }: Props) {
+    const [showPassword, setShowPassword] = useState(false);
+    const initialPassword = '';
     const form = useForm<FormData>({
         name: user?.name ?? '',
         nrp_nip: user?.nrp_nip ?? '',
         email: user?.email ?? '',
-        password: '',
-        password_confirmation: '',
+        password: initialPassword,
+        password_confirmation: initialPassword,
         role: user?.role ?? 'user',
         kategori: user?.kategori ?? 'mahasiswa',
         no_hp: user?.no_hp ?? '',
         is_active: user?.is_active ?? true,
-        must_change_password: user?.must_change_password ?? true,
     });
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (mode === 'create') {
-            form.post(route('admin.users.store'));
+            form.post(route('admin.users.store'), {
+                onSuccess: () => onSuccess?.(form.data.password, form.data.name, form.data.nrp_nip),
+            });
         } else if (user) {
             form.put(route('admin.users.update', user.id));
         }
@@ -68,7 +74,7 @@ export default function UserForm({ mode, user }: Props) {
 
                 <div>
                     <label htmlFor="nrp_nip" className={labelClass}>
-                        NRP / NIM / NIP (Kredensial Login) <span className="text-rose-500">*</span>
+                        NRP / NIM / NIP <span className="text-rose-500">*</span>
                     </label>
                     <input
                         id="nrp_nip"
@@ -148,16 +154,48 @@ export default function UserForm({ mode, user }: Props) {
                     <label htmlFor="password" className={labelClass}>
                         {mode === 'create' ? 'Password Awal *' : 'Password Baru (Opsional)'}
                     </label>
-                    <input
-                        id="password"
-                        type="password"
-                        value={form.data.password}
-                        onChange={(e) => form.setData('password', e.target.value)}
-                        className={fieldClass}
-                        autoComplete="new-password"
-                        placeholder={mode === 'edit' ? 'Kosongkan jika tidak diganti' : 'Min. 8 karakter (A-Z, a-z, 0-9)'}
-                    />
+                    <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                            <input
+                                id="password"
+                                type={showPassword ? 'text' : 'password'}
+                                value={form.data.password}
+                                onChange={(e) => {
+                                    const password = e.target.value;
+                                    form.setData((data) => ({ ...data, password, password_confirmation: '' }));
+                                }}
+                                className={`${fieldClass} pr-11`}
+                                autoComplete="new-password"
+                                placeholder={mode === 'edit' ? 'Kosongkan jika tidak diganti' : 'Min. 8 karakter (A-Z, a-z, 0-9)'}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword((visible) => !visible)}
+                                className="absolute top-1/2 right-3 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700"
+                            >
+                                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                            </button>
+                        </div>
+                        {mode === 'create' && (
+                            <button
+                                type="button"
+                                title="Buat password acak"
+                                onClick={() => {
+                                    const password = generateRandomPassword();
+                                    form.setData((data) => ({ ...data, password, password_confirmation: password }));
+                                }}
+                                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                            >
+                                <Dices className="size-4" />
+                            </button>
+                        )}
+                    </div>
                     <InputError message={form.errors.password} />
+                    {mode === 'edit' && (
+                        <p className="mt-1.5 text-xs text-slate-500">
+                            Password saat ini tidak dapat ditampilkan. Isi password baru di sini jika ingin menggantinya.
+                        </p>
+                    )}
                 </div>
 
                 <div>
@@ -166,7 +204,7 @@ export default function UserForm({ mode, user }: Props) {
                     </label>
                     <input
                         id="password_confirmation"
-                        type="password"
+                        type={showPassword ? 'text' : 'password'}
                         value={form.data.password_confirmation}
                         onChange={(e) => form.setData('password_confirmation', e.target.value)}
                         className={fieldClass}
@@ -177,19 +215,6 @@ export default function UserForm({ mode, user }: Props) {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm">
-                    <input
-                        type="checkbox"
-                        checked={form.data.must_change_password}
-                        onChange={(e) => form.setData('must_change_password', e.target.checked)}
-                        className="size-4 rounded border-slate-300 text-cyan-700 focus:ring-cyan-600"
-                    />
-                    <div>
-                        <p className="font-medium text-slate-800">Wajib ganti password saat login berikutnya</p>
-                        <p className="text-xs text-slate-500">Disarankan aktif untuk akun baru / reset password.</p>
-                    </div>
-                </label>
-
                 {mode === 'edit' && (
                     <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm">
                         <input
@@ -211,12 +236,22 @@ export default function UserForm({ mode, user }: Props) {
             </div>
 
             <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
-                <Link
-                    href={route('admin.users.index')}
-                    className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                    Batal
-                </Link>
+                {onCancel ? (
+                    <button
+                        type="button"
+                        onClick={onCancel}
+                        className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                        Batal
+                    </button>
+                ) : (
+                    <Link
+                        href={route('admin.users.index')}
+                        className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                        Batal
+                    </Link>
+                )}
                 <button
                     type="submit"
                     disabled={form.processing}

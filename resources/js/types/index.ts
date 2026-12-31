@@ -15,7 +15,7 @@ export interface User {
     kategori: UserKategori | null;
     no_hp: string | null;
     is_active: boolean;
-    must_change_password: boolean;
+    last_login_at?: string | null;
     requires_dosen_pj?: boolean;
     avatar?: string;
     created_at?: string;

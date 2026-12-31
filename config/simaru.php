@@ -14,6 +14,4 @@ return [
     'operating_start' => env('SIMARU_OPERATING_START', '07:00'),
     'operating_end' => env('SIMARU_OPERATING_END', '21:00'),
 
-    // Password default saat admin mereset password (jika tidak diisi khusus)
-    'default_reset_password' => env('SIMARU_DEFAULT_RESET_PASSWORD', 'Simaru1234'),
 ];

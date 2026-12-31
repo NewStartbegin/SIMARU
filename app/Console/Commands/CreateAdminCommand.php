@@ -77,7 +77,6 @@ class CreateAdminCommand extends Command
             'role' => User::ROLE_ADMIN,
             'kategori' => User::KATEGORI_TENDIK,
             'is_active' => true,
-            'must_change_password' => false,
         ]);
 
         $this->info("Active Admin account created for NRP/NIP {$nrpNip}.");

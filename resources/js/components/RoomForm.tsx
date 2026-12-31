@@ -20,9 +20,11 @@ const SUGGESTED_FACILITIES = [
 interface Props {
     mode: 'create' | 'edit';
     room?: Room;
+    onCancel?: () => void;
+    onSaved?: () => void;
 }
 
-export default function RoomForm({ mode, room }: Props) {
+export default function RoomForm({ mode, room, onCancel, onSaved }: Props) {
     const [facilityInput, setFacilityInput] = useState('');
     const [previewUrl, setPreviewUrl] = useState<string | null>(room?.foto_url ?? null);
 
@@ -83,9 +85,9 @@ export default function RoomForm({ mode, room }: Props) {
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (mode === 'create') {
-            form.post(route('admin.rooms.store'), { forceFormData: true });
+            form.post(route('admin.rooms.store'), { forceFormData: true, onSuccess: onSaved });
         } else if (room) {
-            form.post(route('admin.rooms.update', room.id), { forceFormData: true });
+            form.post(route('admin.rooms.update', room.id), { forceFormData: true, onSuccess: onSaved });
         }
     };
 
@@ -113,7 +115,12 @@ export default function RoomForm({ mode, room }: Props) {
 
                 <div>
                     <label htmlFor="nama" className={labelClass}>
-                        Nama Ruangan <span className="text-rose-500">*</span>
+                        Nama Ruangan{' '}
+                        {mode === 'create' ? (
+                            <span className="text-rose-500">*</span>
+                        ) : (
+                            <span className="text-xs font-normal text-slate-400">(Opsional)</span>
+                        )}
                     </label>
                     <input
                         id="nama"
@@ -144,7 +151,12 @@ export default function RoomForm({ mode, room }: Props) {
 
                 <div>
                     <label htmlFor="kapasitas" className={labelClass}>
-                        Kapasitas (Orang) <span className="text-rose-500">*</span>
+                        Kapasitas (Orang){' '}
+                        {mode === 'create' ? (
+                            <span className="text-rose-500">*</span>
+                        ) : (
+                            <span className="text-xs font-normal text-slate-400">(Opsional)</span>
+                        )}
                     </label>
                     <input
                         id="kapasitas"
@@ -189,64 +201,66 @@ export default function RoomForm({ mode, room }: Props) {
                 </div>
             </div>
 
-            <div>
-                <label className={labelClass}>Fasilitas Ruangan</label>
-                <div className="flex gap-2">
-                    <input
-                        value={facilityInput}
-                        onChange={(e) => setFacilityInput(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                                e.preventDefault();
-                                addFacility(facilityInput);
-                            }
-                        }}
-                        placeholder="Ketik nama fasilitas lalu klik Tambah..."
-                        className={fieldClass}
-                    />
-                    <button
-                        type="button"
-                        onClick={() => addFacility(facilityInput)}
-                        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                    >
-                        <Plus className="size-4" />
-                        Tambah
-                    </button>
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {SUGGESTED_FACILITIES.filter((f) => !form.data.fasilitas.includes(f)).map((item) => (
+            {mode === 'create' && (
+                <div>
+                    <label className={labelClass}>Fasilitas Ruangan</label>
+                    <div className="flex gap-2">
+                        <input
+                            value={facilityInput}
+                            onChange={(e) => setFacilityInput(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    addFacility(facilityInput);
+                                }
+                            }}
+                            placeholder="Ketik nama fasilitas lalu klik Tambah..."
+                            className={fieldClass}
+                        />
                         <button
-                            key={item}
                             type="button"
-                            onClick={() => addFacility(item)}
-                            className="rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:border-cyan-600 hover:text-cyan-800"
+                            onClick={() => addFacility(facilityInput)}
+                            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100"
                         >
-                            + {item}
+                            <Plus className="size-4" />
+                            Tambah
                         </button>
-                    ))}
-                </div>
+                    </div>
 
-                {form.data.fasilitas.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                        {form.data.fasilitas.map((item) => (
-                            <span
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {SUGGESTED_FACILITIES.filter((f) => !form.data.fasilitas.includes(f)).map((item) => (
+                            <button
                                 key={item}
-                                className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 px-3 py-1 text-xs font-medium text-cyan-900"
+                                type="button"
+                                onClick={() => addFacility(item)}
+                                className="rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:border-cyan-600 hover:text-cyan-800"
                             >
-                                {item}
-                                <button
-                                    type="button"
-                                    onClick={() => removeFacility(item)}
-                                    className="rounded-full p-0.5 hover:bg-cyan-200/70"
-                                >
-                                    <X className="size-3" />
-                                </button>
-                            </span>
+                                + {item}
+                            </button>
                         ))}
                     </div>
-                )}
-            </div>
+
+                    {form.data.fasilitas.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            {form.data.fasilitas.map((item) => (
+                                <span
+                                    key={item}
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 px-3 py-1 text-xs font-medium text-cyan-900"
+                                >
+                                    {item}
+                                    <button
+                                        type="button"
+                                        onClick={() => removeFacility(item)}
+                                        className="rounded-full p-0.5 hover:bg-cyan-200/70"
+                                    >
+                                        <X className="size-3" />
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
 
             <div>
                 <label htmlFor="deskripsi" className={labelClass}>
@@ -296,12 +310,22 @@ export default function RoomForm({ mode, room }: Props) {
             </div>
 
             <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
-                <Link
-                    href={route('admin.rooms.index')}
-                    className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                    Batal
-                </Link>
+                {onCancel ? (
+                    <button
+                        type="button"
+                        onClick={onCancel}
+                        className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                        Batal
+                    </button>
+                ) : (
+                    <Link
+                        href={route('admin.rooms.index')}
+                        className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                        Batal
+                    </Link>
+                )}
                 <button
                     type="submit"
                     disabled={form.processing}

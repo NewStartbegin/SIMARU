@@ -35,11 +35,6 @@ class AuthenticatedSessionController extends Controller
             $request
         );
 
-        if ($user->must_change_password) {
-            return redirect()->route('password.force.edit')
-                ->with('status', 'Selamat datang! Demi keamanan, silakan ganti password awal Anda terlebih dahulu.');
-        }
-
         $destination = $user->isAdmin() ? 'admin.dashboard' : 'user.dashboard';
 
         return redirect()->intended(route($destination));

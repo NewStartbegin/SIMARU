@@ -28,7 +28,6 @@ class StoreUserRequest extends FormRequest
                 Rule::in(User::KATEGORI_LIST),
             ],
             'no_hp' => ['nullable', 'string', 'max:25'],
-            'must_change_password' => ['sometimes', 'boolean'],
         ];
     }
 

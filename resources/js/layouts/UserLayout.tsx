@@ -37,7 +37,7 @@ export default function UserLayout({ title, children }: { title: string; childre
     ];
 
     return (
-        <DashboardLayout title={title} section="Peminjam" navItems={navItems}>
+        <DashboardLayout title={title} section="Peminjam" navItems={navItems} navigationStyle="topbar">
             {children}
         </DashboardLayout>
     );

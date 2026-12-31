@@ -22,7 +22,6 @@ return new class extends Migration
             $table->enum('kategori', ['mahasiswa', 'dosen', 'tendik', 'organisasi'])->nullable();
             $table->string('no_hp', 25)->nullable();
             $table->boolean('is_active')->default(true);
-            $table->boolean('must_change_password')->default(true);
             $table->rememberToken();
             $table->timestamps();
 

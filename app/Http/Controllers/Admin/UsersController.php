@@ -28,6 +28,14 @@ class UsersController extends Controller
         $status = trim((string) $request->query('status', ''));
 
         $users = User::query()
+            ->addSelect([
+                'last_login_at' => ActivityLog::query()
+                    ->select('created_at')
+                    ->whereColumn('activity_logs.user_id', 'users.id')
+                    ->where('activity_logs.aksi', 'login')
+                    ->latest('created_at')
+                    ->limit(1),
+            ])
             ->when($search !== '', fn ($query) => $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('nrp_nip', 'like', "%{$search}%")
@@ -38,7 +46,7 @@ class UsersController extends Controller
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
             ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
             ->latest()
-            ->paginate(12)
+            ->paginate(10)
             ->withQueryString();
 
         return Inertia::render('Admin/Users/Index', [
@@ -49,13 +57,12 @@ class UsersController extends Controller
                 'kategori' => $kategori,
                 'status' => $status,
             ],
-            'defaultResetPassword' => config('simaru.default_reset_password', 'Simaru1234'),
         ]);
     }
 
-    public function create(): Response
+    public function create(): RedirectResponse
     {
-        return Inertia::render('Admin/Users/Create');
+        return redirect()->route('admin.users.index');
     }
 
     public function store(StoreUserRequest $request): RedirectResponse
@@ -71,7 +78,6 @@ class UsersController extends Controller
             'kategori' => $validated['kategori'] ?? null,
             'no_hp' => $validated['no_hp'] ?: null,
             'is_active' => true,
-            'must_change_password' => $request->boolean('must_change_password', true),
         ]);
 
         ActivityLog::record(
@@ -89,7 +95,7 @@ class UsersController extends Controller
     {
         return Inertia::render('Admin/Users/Edit', [
             'user' => $user->only([
-                'id', 'name', 'nrp_nip', 'email', 'role', 'kategori', 'no_hp', 'is_active', 'must_change_password',
+                'id', 'name', 'nrp_nip', 'email', 'role', 'kategori', 'no_hp', 'is_active',
             ]),
         ]);
     }
@@ -108,14 +114,10 @@ class UsersController extends Controller
             'kategori' => $data['kategori'] ?? null,
             'no_hp' => $data['no_hp'] ?: null,
             'is_active' => $newIsActive,
-            'must_change_password' => $request->has('must_change_password')
-                ? $request->boolean('must_change_password')
-                : $user->must_change_password,
         ];
 
         if (! empty($data['password'])) {
             $updatePayload['password'] = Hash::make($data['password']);
-            $updatePayload['must_change_password'] = true;
         }
 
         return DB::transaction(function () use ($request, $user, $updatePayload, $newRole, $newIsActive): RedirectResponse {
@@ -200,39 +202,76 @@ class UsersController extends Controller
         });
     }
 
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        return DB::transaction(function () use ($request, $user): RedirectResponse {
+            $activeAdmins = User::where('role', User::ROLE_ADMIN)
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->count();
+
+            $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedUser->is($request->user())) {
+                throw ValidationException::withMessages([
+                    'user' => 'Anda tidak dapat menghapus akun yang sedang digunakan.',
+                ]);
+            }
+
+            if ($lockedUser->role === User::ROLE_ADMIN
+                && $lockedUser->is_active
+                && $activeAdmins <= 1) {
+                throw ValidationException::withMessages([
+                    'user' => 'Admin aktif terakhir tidak dapat dihapus.',
+                ]);
+            }
+
+            $name = $lockedUser->name;
+            $nrpNip = $lockedUser->nrp_nip;
+            $lockedUser->delete();
+
+            ActivityLog::record(
+                'delete_user',
+                "Admin menghapus akun {$name} ({$nrpNip}).",
+                $request->user()->id,
+                $request
+            );
+
+            return redirect()->route('admin.users.index')
+                ->with('success', "Akun {$name} ({$nrpNip}) berhasil dihapus.");
+        });
+    }
+
     public function resetPassword(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
-            'new_password' => ['nullable', Password::min(8)->letters()->mixedCase()->numbers()],
+            'new_password' => ['required', Password::min(8)->letters()->mixedCase()->numbers()],
         ], [
             'new_password.min' => 'Password reset minimal 8 karakter dengan huruf besar, huruf kecil, dan angka.',
         ]);
 
-        $plainPassword = ! empty($validated['new_password'])
-            ? $validated['new_password']
-            : (string) config('simaru.default_reset_password', 'Simaru1234');
+        $plainPassword = $validated['new_password'];
 
         $user->update([
             'password' => Hash::make($plainPassword),
-            'must_change_password' => true,
         ]);
 
         Notification::sendTo(
             $user->id,
             'Password Direset oleh Admin',
-            'Password akun Anda telah direset oleh administrator. Anda wajib mengganti password saat login berikutnya.'
+            'Password akun Anda telah direset oleh administrator.'
         );
 
         ActivityLog::record(
             'reset_password',
-            "Mereset password akun {$user->name} ({$user->nrp_nip}) dan menandai wajib ganti password.",
+            "Mereset password akun {$user->name} ({$user->nrp_nip}).",
             $request->user()->id,
             $request
         );
 
         return back()->with(
             'success',
-            "Password {$user->name} ({$user->nrp_nip}) berhasil direset ke: {$plainPassword}. Pengguna wajib mengganti password saat login berikutnya."
+            "Password {$user->name} ({$user->nrp_nip}) berhasil direset."
         );
     }
 }

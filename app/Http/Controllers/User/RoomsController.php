@@ -19,6 +19,7 @@ class RoomsController extends Controller
 
         $search = trim((string) $request->query('search', ''));
         $tipe = trim((string) $request->query('tipe', ''));
+        $lantai = trim((string) $request->query('lantai', ''));
         $kapasitasMin = $request->query('kapasitas_min');
         $fasilitas = trim((string) $request->query('fasilitas', ''));
         $tanggal = trim((string) $request->query('tanggal', ''));
@@ -35,6 +36,7 @@ class RoomsController extends Controller
                     ->orWhere('lokasi', 'like', "%{$search}%");
             }))
             ->when(in_array($tipe, Room::TIPE_LIST, true), fn ($q) => $q->where('tipe', $tipe))
+            ->when(in_array($lantai, ['1', '2', '3', '4'], true), fn ($q) => $q->atFloor($lantai))
             ->when(is_numeric($kapasitasMin) && (int) $kapasitasMin > 0, fn ($q) => $q->where('kapasitas', '>=', (int) $kapasitasMin))
             ->when($hanyaTersedia, fn ($q) => $q->where('status', Room::STATUS_TERSEDIA))
             ->orderBy('kode')
@@ -101,6 +103,7 @@ class RoomsController extends Controller
             'filters' => [
                 'search' => $search,
                 'tipe' => $tipe,
+                'lantai' => in_array($lantai, ['1', '2', '3', '4'], true) ? $lantai : '',
                 'kapasitas_min' => $kapasitasMin ? (string) $kapasitasMin : '',
                 'fasilitas' => $fasilitas,
                 'tanggal' => $tanggal,

@@ -20,14 +20,10 @@ Route::get('/', function (Request $request) {
         return redirect()->route('login');
     }
 
-    if ($request->user()->must_change_password) {
-        return redirect()->route('password.force.edit');
-    }
-
     return redirect()->route($request->user()->isAdmin() ? 'admin.dashboard' : 'user.dashboard');
 })->name('home');
 
-Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/dashboard', function (Request $request) {
         return redirect()->route($request->user()->isAdmin() ? 'admin.dashboard' : 'user.dashboard');
     })->name('dashboard');
@@ -47,7 +43,7 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
 
-        // Manajemen Pengguna (Nonaktifkan, bukan hapus; + Reset Password)
+        // Manajemen Pengguna (Tambah, Edit, Hapus, Aktifkan/Nonaktifkan, + Reset Password)
         Route::get('/users', [UsersController::class, 'index'])->name('users.index');
         Route::get('/users/create', [UsersController::class, 'create'])->name('users.create');
         Route::post('/users', [UsersController::class, 'store'])->name('users.store');
@@ -55,6 +51,7 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
         Route::put('/users/{user}', [UsersController::class, 'update'])->name('users.update');
         Route::patch('/users/{user}/toggle-active', [UsersController::class, 'toggleActive'])->name('users.toggle-active');
         Route::post('/users/{user}/reset-password', [UsersController::class, 'resetPassword'])->name('users.reset-password');
+        Route::delete('/users/{user}', [UsersController::class, 'destroy'])->name('users.destroy');
 
         // Manajemen Ruangan (CRUD + Maintenance toggle)
         Route::get('/rooms', [AdminRoomsController::class, 'index'])->name('rooms.index');

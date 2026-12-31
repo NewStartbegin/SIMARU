@@ -156,7 +156,7 @@ erDiagram
 | Lokalisasi | Antarmuka & pesan dalam Bahasa Indonesia, zona waktu Asia/Jakarta. |
 
 ## 11. Konfigurasi Kebijakan
-`config/simaru.php` (override lewat `.env`): `SIMARU_MIN_LEAD_DAYS`, `SIMARU_MIN_DURATION_MINUTES`, `SIMARU_MAX_DURATION_HOURS`, `SIMARU_OPERATING_START/END`, `SIMARU_DEFAULT_RESET_PASSWORD`.
+`config/simaru.php` (override lewat `.env`): `SIMARU_MIN_LEAD_DAYS`, `SIMARU_MIN_DURATION_MINUTES`, `SIMARU_MAX_DURATION_HOURS`, `SIMARU_OPERATING_START/END`.
 
 ## 12. Asumsi, Risiko & Catatan
 | Item | Keterangan |
