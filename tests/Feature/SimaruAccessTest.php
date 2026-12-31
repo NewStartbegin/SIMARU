@@ -127,6 +127,69 @@ class SimaruAccessTest extends TestCase
         $this->assertSame(['Proyektor', 'AC'], $room->fasilitas);
     }
 
+    public function test_admin_user_list_marks_users_with_related_booking_history(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $borrower = User::factory()->create(['nrp_nip' => 'BORROWER001']);
+        $supervisor = User::factory()->dosen()->create(['nrp_nip' => 'SUPERVISOR001']);
+        $approver = User::factory()->create(['nrp_nip' => 'APPROVER001']);
+        $withoutHistory = User::factory()->create(['nrp_nip' => 'NOHISTORY001']);
+        $room = $this->createRoom();
+
+        Booking::create([
+        'user_id' => $borrower->id,
+        'room_id' => $room->id,
+        'dosen_pj_id' => $supervisor->id,
+        'approved_by' => $approver->id,
+        'tanggal' => Carbon::today()->addDays(2)->format('Y-m-d'),
+        'jam_mulai' => '09:00:00',
+        'jam_selesai' => '11:00:00',
+        'keperluan' => 'Kegiatan dengan riwayat',
+        'jumlah_peserta' => 10,
+        'status' => Booking::STATUS_DISETUJUI,
+        ]);
+
+        foreach ([$borrower, $supervisor, $approver] as $user) {
+        $this->actingAs($admin)
+            ->get(route('admin.users.index', ['search' => $user->nrp_nip]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('users.data', 1)
+                ->where('users.data.0.has_booking_history', true)
+            );
+        }
+
+        $this->actingAs($admin)
+        ->get(route('admin.users.index', ['search' => $withoutHistory->nrp_nip]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('users.data', 1)
+            ->where('users.data.0.has_booking_history', false)
+        );
+    }
+
+    public function test_admin_can_delete_user_with_booking_history(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $user = User::factory()->create();
+        $room = $this->createRoom();
+        $booking = Booking::create([
+        'user_id' => $user->id,
+        'room_id' => $room->id,
+        'tanggal' => Carbon::today()->addDays(2)->format('Y-m-d'),
+        'jam_mulai' => '09:00:00',
+        'jam_selesai' => '11:00:00',
+        'keperluan' => 'Peminjaman yang akan ikut terhapus',
+        'jumlah_peserta' => 10,
+        'status' => Booking::STATUS_DIBATALKAN,
+        ]);
+
+        $this->actingAs($admin)
+        ->delete(route('admin.users.destroy', $user))
+        ->assertRedirect(route('admin.users.index'));
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        $this->assertDatabaseMissing('bookings', ['id' => $booking->id]);
+    }
+
     public function test_guest_is_redirected_to_login_from_dashboard(): void
     {
         $this->get(route('dashboard'))->assertRedirect(route('login'));
