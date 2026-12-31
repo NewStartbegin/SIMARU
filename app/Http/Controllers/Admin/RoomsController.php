@@ -22,6 +22,7 @@ class RoomsController extends Controller
         $search = trim((string) $request->query('search', ''));
         $tipe = trim((string) $request->query('tipe', ''));
         $status = trim((string) $request->query('status', ''));
+        $lantai = trim((string) $request->query('lantai', ''));
 
         $rooms = Room::query()
             ->withCount(['bookings as approved_bookings_count' => fn ($q) => $q->whereIn('status', [Booking::STATUS_DISETUJUI, Booking::STATUS_SELESAI])])
@@ -32,6 +33,7 @@ class RoomsController extends Controller
             }))
             ->when(in_array($tipe, Room::TIPE_LIST, true), fn ($q) => $q->where('tipe', $tipe))
             ->when(in_array($status, [Room::STATUS_TERSEDIA, Room::STATUS_MAINTENANCE], true), fn ($q) => $q->where('status', $status))
+            ->when(in_array($lantai, ['1', '2', '3', '4'], true), fn ($query) => $query->atFloor($lantai))
             ->orderBy('kode')
             ->paginate(12)
             ->withQueryString();
@@ -42,6 +44,7 @@ class RoomsController extends Controller
                 'search' => $search,
                 'tipe' => $tipe,
                 'status' => $status,
+                'lantai' => in_array($lantai, ['1', '2', '3', '4'], true) ? $lantai : '',
             ],
         ]);
     }
@@ -110,14 +113,18 @@ class RoomsController extends Controller
 
         $room->update([
             'kode' => strtoupper(trim($validated['kode'])),
-            'nama' => trim($validated['nama']),
+            'nama' => trim($validated['nama'] ?? '') ?: $room->nama,
             'tipe' => $validated['tipe'],
             'lokasi' => trim($validated['lokasi']),
-            'kapasitas' => (int) $validated['kapasitas'],
-            'fasilitas' => $this->normalizeFasilitas($request->input('fasilitas')),
+            'kapasitas' => $validated['kapasitas'] ?? $room->kapasitas,
+            'fasilitas' => $request->exists('fasilitas')
+                ? $this->normalizeFasilitas($request->input('fasilitas'))
+                : ($room->fasilitas ?? []),
             'foto' => $fotoPath,
             'status' => $validated['status'],
-            'deskripsi' => $validated['deskripsi'] ?: null,
+            'deskripsi' => array_key_exists('deskripsi', $validated)
+                ? ($validated['deskripsi'] ?: null)
+                : $room->deskripsi,
         ]);
 
         ActivityLog::record(

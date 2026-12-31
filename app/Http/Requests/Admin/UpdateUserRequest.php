@@ -30,7 +30,6 @@ class UpdateUserRequest extends FormRequest
             ],
             'no_hp' => ['nullable', 'string', 'max:25'],
             'is_active' => ['required', 'boolean'],
-            'must_change_password' => ['sometimes', 'boolean'],
             'password' => ['nullable', 'confirmed', Password::min(8)->letters()->mixedCase()->numbers()],
         ];
     }

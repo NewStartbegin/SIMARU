@@ -128,10 +128,10 @@ Didaftarkan di `bootstrap/app.php`:
 4. `role:{role}` (`EnsureUserHasRole`) — Memeriksa `$request->user()?->role === $role`; jika tidak sesuai, mengembalikan HTTP `403 Forbidden`.
 5. `HandleInertiaRequests` — Membagikan shared props global ke seluruh halaman React (`auth.user`, jumlah & daftar notifikasi belum dibaca, `simaruPolicy`, dan `flash` messages).
 
-### 3.3 Manajemen Pengguna oleh Admin (Deaktivasi & Reset Password)
-- Akun tidak dihapus secara permanen agar integritas riwayat peminjaman dan log aktivitas tetap terjaga, melainkan diubah statusnya melalui `PATCH /admin/users/{user}/toggle-active`.
+### 3.3 Manajemen Pengguna oleh Admin (CRUD, Aktivasi & Reset Password)
+- Admin dapat membuat, mengubah, menonaktifkan, mengaktifkan kembali, dan menghapus akun melalui halaman manajemen pengguna. Penghapusan akun menghapus peminjaman dan notifikasi terkait, sementara activity log tetap tersimpan dengan `user_id` bernilai `NULL`.
 - **Proteksi Admin Aktif Terakhir**: Operasi `update` dan `toggleActive` dijalankan di dalam `DB::transaction` dengan `lockForUpdate()` pada daftar admin aktif. Sistem menolak aksi jika akan menonaktifkan akun yang sedang dipakai sendiri atau membuat jumlah admin aktif menjadi 0.
-- **Reset Password**: `POST /admin/users/{user}/reset-password` menerima password sementara kustom atau memakai default `config('simaru.default_reset_password')` (`Simaru1234`), mengaktifkan flag `must_change_password = true`, mengirim notifikasi ke user, dan mencatat `ActivityLog`.
+- **Reset Password**: `POST /admin/users/{user}/reset-password` menerima password baru kustom atau acak yang dibuat admin dari UI. Password lama tidak dapat dibaca karena disimpan sebagai hash satu arah; UI menampilkan password baru setelah reset agar admin dapat menyampaikannya kepada pengguna. Sistem tidak memakai password default dan mencatat reset di `ActivityLog`.
 
 ### 3.4 Manajemen Ruangan & Upload File Foto
 - Mendukung CRUD lengkap ruangan (`kode` otomatis uppercase, `nama`, `tipe`, `lokasi`, `kapasitas`, `fasilitas` disimpan sebagai array JSON, `status`, `deskripsi`).

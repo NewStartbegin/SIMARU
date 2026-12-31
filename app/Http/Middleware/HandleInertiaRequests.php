@@ -34,7 +34,6 @@ class HandleInertiaRequests extends Middleware
                     'kategori' => $user->kategori,
                     'no_hp' => $user->no_hp,
                     'is_active' => $user->is_active,
-                    'must_change_password' => $user->must_change_password,
                     'requires_dosen_pj' => $user->requiresDosenPj(),
                 ] : null,
             ],

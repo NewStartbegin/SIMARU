@@ -26,7 +26,6 @@ class UserFactory extends Factory
             'kategori' => User::KATEGORI_MAHASISWA,
             'no_hp' => '08'.fake()->numerify('##########'),
             'is_active' => true,
-            'must_change_password' => false,
             'remember_token' => Str::random(10),
         ];
     }
@@ -77,8 +76,4 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => ['is_active' => false]);
     }
 
-    public function mustChangePassword(): static
-    {
-        return $this->state(fn (array $attributes) => ['must_change_password' => true]);
-    }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
@@ -72,5 +73,29 @@ class Room extends Model
     public function scopeAvailable($query)
     {
         return $query->where('status', self::STATUS_TERSEDIA);
+    }
+
+    public function scopeAtFloor(Builder $query, string $floor): Builder
+    {
+        if (! in_array($floor, ['1', '2', '3', '4'], true)) {
+            return $query;
+        }
+
+        $labels = ["lantai {$floor}", "lt. {$floor}", "lt {$floor}"];
+        $patterns = [];
+
+        foreach ($labels as $label) {
+            $patterns[] = "%{$label}";
+            $patterns[] = "%{$label} %";
+            $patterns[] = "%{$label}(%";
+            $patterns[] = "%{$label},%";
+            $patterns[] = "%{$label}-%";
+        }
+
+        return $query->where(function (Builder $locationQuery) use ($patterns) {
+            foreach ($patterns as $pattern) {
+                $locationQuery->orWhereRaw('LOWER(lokasi) LIKE ?', [$pattern]);
+            }
+        });
     }
 }

@@ -3,13 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
+use App\Models\ActivityLog;
 use App\Models\Notification;
 use App\Models\Room;
 use App\Models\User;
 use App\Services\BookingService;
 use Carbon\Carbon;
+use Database\Seeders\RoomSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class SimaruAccessTest extends TestCase
@@ -30,6 +33,100 @@ class SimaruAccessTest extends TestCase
         ]);
     }
 
+    public function test_room_seeder_is_repeatable_and_creates_sample_rooms(): void
+    {
+        $this->seed(RoomSeeder::class);
+        $this->seed(RoomSeeder::class);
+
+        $this->assertDatabaseCount('rooms', 8);
+        $this->assertDatabaseHas('rooms', [
+            'kode' => 'IF-101',
+            'nama' => 'Ruang Kelas IF-101',
+        ]);
+        $this->assertDatabaseHas('rooms', [
+            'kode' => 'LAB-AI',
+            'status' => Room::STATUS_MAINTENANCE,
+        ]);
+    }
+
+    public function test_admin_can_filter_rooms_by_floor_without_matching_higher_floor_numbers(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $firstFloorRoom = $this->createRoom([
+            'kode' => 'IF-101',
+            'lokasi' => 'Gedung Informatika Lt. 1',
+        ]);
+        $this->createRoom([
+            'kode' => 'IF-201',
+            'lokasi' => 'Gedung Informatika Lantai 2',
+        ]);
+        $this->createRoom([
+            'kode' => 'IF-1010',
+            'lokasi' => 'Gedung Informatika Lantai 10',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.rooms.index', ['lantai' => '1']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Rooms/Index')
+                ->where('filters.lantai', '1')
+                ->has('rooms.data', 1)
+                ->where('rooms.data.0.id', $firstFloorRoom->id)
+            );
+    }
+
+    public function test_user_can_filter_rooms_by_floor_without_matching_higher_floor_numbers(): void
+    {
+        $user = User::factory()->create();
+        $firstFloorRoom = $this->createRoom([
+            'kode' => 'IF-101',
+            'lokasi' => 'Gedung Informatika Lt. 1',
+        ]);
+        $this->createRoom([
+            'kode' => 'IF-201',
+            'lokasi' => 'Gedung Informatika Lantai 2',
+        ]);
+        $this->createRoom([
+            'kode' => 'IF-1010',
+            'lokasi' => 'Gedung Informatika Lantai 10',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('user.rooms.index', ['lantai' => '1']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('User/Rooms/Index')
+                ->where('filters.lantai', '1')
+                ->has('rooms', 1)
+                ->where('rooms.0.id', $firstFloorRoom->id)
+            );
+    }
+
+    public function test_room_update_keeps_name_capacity_and_facilities_when_optional_fields_are_blank(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $room = $this->createRoom([
+            'nama' => 'Lab Jaringan',
+            'kapasitas' => 28,
+            'fasilitas' => ['Proyektor', 'AC'],
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.rooms.update', $room), [
+                'kode' => $room->kode,
+                'nama' => '',
+                'tipe' => $room->tipe,
+                'lokasi' => $room->lokasi,
+                'kapasitas' => '',
+                'status' => $room->status,
+            ])
+            ->assertRedirect(route('admin.rooms.index'));
+
+        $room->refresh();
+        $this->assertSame('Lab Jaringan', $room->nama);
+        $this->assertSame(28, $room->kapasitas);
+        $this->assertSame(['Proyektor', 'AC'], $room->fasilitas);
+    }
+
     public function test_guest_is_redirected_to_login_from_dashboard(): void
     {
         $this->get(route('dashboard'))->assertRedirect(route('login'));
@@ -40,7 +137,6 @@ class SimaruAccessTest extends TestCase
         $admin = User::factory()->admin()->create([
             'nrp_nip' => 'ADMIN999',
             'password' => 'SecretPass123',
-            'must_change_password' => false,
         ]);
 
         $this->post(route('login'), ['nrp_nip' => 'ADMIN999', 'password' => 'SecretPass123'])
@@ -49,30 +145,54 @@ class SimaruAccessTest extends TestCase
         $this->assertAuthenticatedAs($admin);
     }
 
-    public function test_user_with_must_change_password_is_forced_to_change_password(): void
+    public function test_admin_user_list_includes_each_users_latest_successful_login(): void
     {
-        $user = User::factory()->mustChangePassword()->create([
-            'nrp_nip' => '5025231088',
-            'password' => 'Initial123',
+        $admin = User::factory()->admin()->create(['created_at' => now()->subMinute()]);
+        $user = User::factory()->create(['created_at' => now()]);
+        $lastLogin = now()->subHours(2)->startOfSecond();
+
+        ActivityLog::create([
+            'user_id' => $user->id,
+            'aksi' => 'login',
+            'keterangan' => 'Login pertama.',
+            'created_at' => $lastLogin->copy()->subHour(),
+        ]);
+        ActivityLog::create([
+            'user_id' => $user->id,
+            'aksi' => 'login',
+            'keterangan' => 'Login terakhir.',
+            'created_at' => $lastLogin,
         ]);
 
-        $this->post(route('login'), ['nrp_nip' => '5025231088', 'password' => 'Initial123'])
-            ->assertRedirect(route('password.force.edit'));
+        $this->actingAs($admin)
+            ->get(route('admin.users.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Users/Index')
+                ->where('users.data.0.id', $user->id)
+                ->where('users.data.0.last_login_at', $lastLogin->format('Y-m-d H:i:s'))
+                ->where('users.data.1.last_login_at', null)
+            );
+    }
 
-        // Cannot access dashboard before changing password
-        $this->actingAs($user)->get(route('user.dashboard'))
-            ->assertRedirect(route('password.force.edit'));
+    public function test_admin_user_list_is_limited_to_ten_users_per_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->count(10)->create();
 
-        // Complete mandatory password change
-        $this->actingAs($user)->post(route('password.force.update'), [
-            'current_password' => 'Initial123',
-            'password' => 'NewSecret123',
-            'password_confirmation' => 'NewSecret123',
-        ])->assertRedirect(route('user.dashboard'));
+        $this->actingAs($admin)
+            ->get(route('admin.users.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Users/Index')
+                ->has('users.data', 10)
+                ->where('users.per_page', 10)
+                ->where('users.total', 11)
+            );
 
-        $user->refresh();
-        $this->assertFalse($user->must_change_password);
-        $this->assertTrue(Hash::check('NewSecret123', $user->password));
+        $this->get(route('admin.users.index', ['page' => 2]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('users.data', 1)
+                ->where('users.per_page', 10)
+            );
     }
 
     public function test_inactive_account_cannot_log_in(): void
@@ -121,12 +241,10 @@ class SimaruAccessTest extends TestCase
             'role' => 'user',
             'kategori' => 'mahasiswa',
             'no_hp' => '08123456789',
-            'must_change_password' => true,
         ])->assertRedirect(route('admin.users.index'));
 
         $created = User::where('nrp_nip', '5025231055')->firstOrFail();
         $this->assertTrue($created->is_active);
-        $this->assertTrue($created->must_change_password);
 
         // Reset password
         $this->actingAs($admin)->post(route('admin.users.reset-password', $created), [
@@ -134,7 +252,6 @@ class SimaruAccessTest extends TestCase
         ])->assertRedirect();
 
         $created->refresh();
-        $this->assertTrue($created->must_change_password);
         $this->assertTrue(Hash::check('ResetPass123', $created->password));
 
         // Deactivate (not delete)
@@ -143,6 +260,12 @@ class SimaruAccessTest extends TestCase
 
         $this->assertFalse($created->fresh()->is_active);
         $this->assertDatabaseHas('users', ['id' => $created->id]);
+
+        // Delete
+        $this->actingAs($admin)->delete(route('admin.users.destroy', $created))
+            ->assertRedirect(route('admin.users.index'));
+
+        $this->assertDatabaseMissing('users', ['id' => $created->id]);
     }
 
     public function test_last_active_admin_cannot_be_deactivated(): void
@@ -153,6 +276,16 @@ class SimaruAccessTest extends TestCase
             ->assertSessionHasErrors('user');
 
         $this->assertTrue($admin->fresh()->is_active);
+    }
+
+    public function test_last_active_admin_cannot_be_deleted(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->delete(route('admin.users.destroy', $admin))
+            ->assertSessionHasErrors('user');
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
     }
 
     public function test_booking_business_rules_are_strictly_enforced(): void

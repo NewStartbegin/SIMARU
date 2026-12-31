@@ -19,10 +19,10 @@ class UpdateRoomRequest extends FormRequest
 
         return [
             'kode' => ['required', 'string', 'max:30', Rule::unique('rooms', 'kode')->ignore($roomId)],
-            'nama' => ['required', 'string', 'max:150'],
+            'nama' => ['nullable', 'string', 'max:150'],
             'tipe' => ['required', Rule::in(Room::TIPE_LIST)],
             'lokasi' => ['required', 'string', 'max:150'],
-            'kapasitas' => ['required', 'integer', 'min:1', 'max:1000'],
+            'kapasitas' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'fasilitas' => ['nullable'],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_foto' => ['sometimes', 'boolean'],
@@ -36,9 +36,7 @@ class UpdateRoomRequest extends FormRequest
         return [
             'kode.required' => 'Kode ruangan wajib diisi.',
             'kode.unique' => 'Kode ruangan sudah digunakan ruangan lain.',
-            'nama.required' => 'Nama ruangan wajib diisi.',
             'lokasi.required' => 'Lokasi/lantai wajib diisi.',
-            'kapasitas.required' => 'Kapasitas wajib diisi.',
             'foto.image' => 'File foto harus berupa gambar.',
             'foto.max' => 'Ukuran foto maksimal 2 MB.',
         ];

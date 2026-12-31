@@ -6,7 +6,7 @@ import { User } from '@/types';
 
 type EditUserData = Pick<
     User,
-    'id' | 'name' | 'nrp_nip' | 'email' | 'role' | 'kategori' | 'no_hp' | 'is_active' | 'must_change_password'
+    'id' | 'name' | 'nrp_nip' | 'email' | 'role' | 'kategori' | 'no_hp' | 'is_active'
 >;
 
 export default function EditUser({ user }: { user: EditUserData }) {
