@@ -35,6 +35,14 @@ class UsersController extends Controller
                     ->where('activity_logs.aksi', 'login')
                     ->latest('created_at')
                     ->limit(1),
+                'has_booking_history' => DB::table('bookings')
+                    ->selectRaw('1')
+                    ->where(function ($query) {
+                        $query->whereColumn('bookings.user_id', 'users.id')
+                            ->orWhereColumn('bookings.dosen_pj_id', 'users.id')
+                            ->orWhereColumn('bookings.approved_by', 'users.id');
+                    })
+                    ->limit(1),
             ])
             ->when($search !== '', fn ($query) => $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
@@ -48,6 +56,10 @@ class UsersController extends Controller
             ->latest()
             ->paginate(10)
             ->withQueryString();
+
+        $users->getCollection()->each(static function (User $user): void {
+            $user->setAttribute('has_booking_history', $user->getAttribute('has_booking_history') !== null);
+        });
 
         return Inertia::render('Admin/Users/Index', [
             'users' => $users,

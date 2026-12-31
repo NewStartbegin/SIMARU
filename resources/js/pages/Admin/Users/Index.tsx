@@ -149,7 +149,10 @@ export default function UsersIndex({ users, filters }: Props) {
     };
 
     const deleteUser = (user: User) => {
-        if (!window.confirm(`Hapus permanen akun ${user.name} (${user.nrp_nip})? Peminjaman dan notifikasi terkait juga akan dihapus.`)) return;
+        const warning = user.has_booking_history
+            ? `Akun ${user.name} (${user.nrp_nip}) memiliki riwayat peminjaman. Jika tetap dihapus, peminjaman yang diajukan dan notifikasi terkait akan ikut terhapus. Keterkaitan sebagai dosen PJ atau penyetuju pada peminjaman lain juga akan dihapus. Tetap hapus permanen?`
+            : `Hapus permanen akun ${user.name} (${user.nrp_nip})? Notifikasi terkait akun juga akan dihapus.`;
+        if (!window.confirm(warning)) return;
         setActionError('');
         router.delete(route('admin.users.destroy', user.id), {
             preserveScroll: true,

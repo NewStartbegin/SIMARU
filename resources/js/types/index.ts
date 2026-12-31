@@ -16,6 +16,7 @@ export interface User {
     no_hp: string | null;
     is_active: boolean;
     last_login_at?: string | null;
+    has_booking_history?: boolean;
     requires_dosen_pj?: boolean;
     avatar?: string;
     created_at?: string;
