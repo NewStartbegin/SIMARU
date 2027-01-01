@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ChevronDown, Dices, Eye, EyeOff, Info, KeyRound, MoreHorizontal, Plus, Power, Search, ShieldAlert, SlidersHorizontal, Trash2, UserRoundPen, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import InputError from '@/components/input-error';
@@ -30,6 +31,9 @@ export default function UsersIndex({ users, filters }: Props) {
     const filterDropdown = useRef<HTMLDetailsElement>(null);
     const [actionError, setActionError] = useState('');
     const [detailTarget, setDetailTarget] = useState<User | null>(null);
+    const [editTarget, setEditTarget] = useState<User | null>(null);
+    const [confirmationTarget, setConfirmationTarget] = useState<{ mode: 'status' | 'delete'; user: User } | null>(null);
+    const [isProcessingConfirmation, setIsProcessingConfirmation] = useState(false);
     const [resetTarget, setResetTarget] = useState<User | null>(null);
     const [createOpen, setCreateOpen] = useState(false);
     const [createdCredential, setCreatedCredential] = useState<{ name: string; nrpNip: string; password: string } | null>(null);
@@ -120,15 +124,15 @@ export default function UsersIndex({ users, filters }: Props) {
     };
 
     const toggleActive = (user: User) => {
-        const verb = user.is_active ? 'Nonaktifkan' : 'Aktifkan kembali';
-        if (!window.confirm(`${verb} akun ${user.name} (${user.nrp_nip})?`)) return;
         setActionError('');
         router.patch(
             route('admin.users.toggle-active', user.id),
             {},
             {
                 preserveScroll: true,
+                onSuccess: () => setConfirmationTarget(null),
                 onError: (errors) => setActionError(errors.user ?? 'Status akun tidak dapat diubah.'),
+                onFinish: () => setIsProcessingConfirmation(false),
             }
         );
     };
@@ -149,15 +153,23 @@ export default function UsersIndex({ users, filters }: Props) {
     };
 
     const deleteUser = (user: User) => {
-        const warning = user.has_booking_history
-            ? `Akun ${user.name} (${user.nrp_nip}) memiliki riwayat peminjaman. Jika tetap dihapus, peminjaman yang diajukan dan notifikasi terkait akan ikut terhapus. Keterkaitan sebagai dosen PJ atau penyetuju pada peminjaman lain juga akan dihapus. Tetap hapus permanen?`
-            : `Hapus permanen akun ${user.name} (${user.nrp_nip})? Notifikasi terkait akun juga akan dihapus.`;
-        if (!window.confirm(warning)) return;
         setActionError('');
         router.delete(route('admin.users.destroy', user.id), {
             preserveScroll: true,
+            onSuccess: () => setConfirmationTarget(null),
             onError: (errors) => setActionError(errors.user ?? 'Pengguna tidak dapat dihapus.'),
+            onFinish: () => setIsProcessingConfirmation(false),
         });
+    };
+
+    const confirmAccountAction = () => {
+        if (!confirmationTarget || isProcessingConfirmation) return;
+        setIsProcessingConfirmation(true);
+        if (confirmationTarget.mode === 'status') {
+            toggleActive(confirmationTarget.user);
+        } else {
+            deleteUser(confirmationTarget.user);
+        }
     };
 
     return (
@@ -375,11 +387,12 @@ export default function UsersIndex({ users, filters }: Props) {
                                                         <Info />
                                                         Detail akun
                                                     </DropdownMenuItem>
-                                                    <DropdownMenuItem asChild className="cursor-pointer focus:bg-slate-100 focus:text-slate-900">
-                                                        <Link href={route('admin.users.edit', user.id)}>
-                                                            <UserRoundPen />
-                                                            Edit akun
-                                                        </Link>
+                                                    <DropdownMenuItem
+                                                        onSelect={() => setEditTarget(user)}
+                                                        className="cursor-pointer focus:bg-slate-100 focus:text-slate-900"
+                                                    >
+                                                        <UserRoundPen />
+                                                        Edit akun
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
                                                         onSelect={() => openResetPassword(user)}
@@ -391,7 +404,10 @@ export default function UsersIndex({ users, filters }: Props) {
                                                     <DropdownMenuSeparator className="bg-slate-200" />
                                                     <DropdownMenuItem
                                                         disabled={user.id === auth.user.id}
-                                                        onSelect={() => toggleActive(user)}
+                                                        onSelect={() => {
+                                                            setActionError('');
+                                                            setConfirmationTarget({ mode: 'status', user });
+                                                        }}
                                                         className="cursor-pointer focus:bg-slate-100 focus:text-slate-900"
                                                     >
                                                         <Power />
@@ -399,7 +415,10 @@ export default function UsersIndex({ users, filters }: Props) {
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
                                                         disabled={user.id === auth.user.id}
-                                                        onSelect={() => deleteUser(user)}
+                                                        onSelect={() => {
+                                                            setActionError('');
+                                                            setConfirmationTarget({ mode: 'delete', user });
+                                                        }}
                                                         className="cursor-pointer focus:bg-slate-100 focus:text-slate-900"
                                                     >
                                                         <Trash2 />
@@ -514,18 +533,121 @@ export default function UsersIndex({ users, filters }: Props) {
                                 <KeyRound className="size-4" />
                                 Reset Password
                             </button>
-                            <Link
-                                href={route('admin.users.edit', detailTarget.id)}
-                                onClick={() => setDetailTarget(null)}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setEditTarget(detailTarget);
+                                    setDetailTarget(null);
+                                }}
                                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#10253f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#183858]"
                             >
                                 <UserRoundPen className="size-4" />
                                 Edit Akun
-                            </Link>
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
+
+            <DialogPrimitive.Root
+                open={editTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) setEditTarget(null);
+                }}
+            >
+                <DialogPrimitive.Portal>
+                    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+                    <DialogPrimitive.Content className="fixed inset-0 z-50 flex max-h-[100dvh] w-full flex-col overflow-y-auto bg-white p-5 shadow-xl outline-none data-[state=open]:animate-in data-[state=closed]:animate-out sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[90vh] sm:w-[calc(100vw-2rem)] sm:max-w-3xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl">
+                        <DialogPrimitive.Close
+                            aria-label="Tutup popup"
+                            className="absolute top-4 right-4 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                            <X className="size-4" />
+                        </DialogPrimitive.Close>
+                        {editTarget && (
+                            <>
+                                <div className="mb-5 pr-10">
+                                    <p className="text-xs font-semibold tracking-[0.16em] text-cyan-700">PERBARUI AKUN</p>
+                                    <DialogPrimitive.Title className="mt-1 text-xl font-semibold text-slate-900">
+                                        Edit {editTarget.name}
+                                    </DialogPrimitive.Title>
+                                    <DialogPrimitive.Description className="mt-1 text-sm text-slate-500">
+                                        Perbarui identitas, kategori, status aktif, atau password pengguna.
+                                    </DialogPrimitive.Description>
+                                </div>
+                                <UserForm
+                                    key={editTarget.id}
+                                    mode="edit"
+                                    user={editTarget}
+                                    onCancel={() => setEditTarget(null)}
+                                    onSaved={() => setEditTarget(null)}
+                                />
+                            </>
+                        )}
+                    </DialogPrimitive.Content>
+                </DialogPrimitive.Portal>
+            </DialogPrimitive.Root>
+
+            <DialogPrimitive.Root
+                open={confirmationTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open && !isProcessingConfirmation) {
+                        setConfirmationTarget(null);
+                        setActionError('');
+                    }
+                }}
+            >
+                <DialogPrimitive.Portal>
+                    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+                    <DialogPrimitive.Content className="fixed inset-0 z-50 flex max-h-[100dvh] w-full flex-col justify-center overflow-y-auto bg-white p-6 shadow-xl outline-none data-[state=open]:animate-in data-[state=closed]:animate-out sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[90vh] sm:w-[calc(100vw-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl">
+                        {confirmationTarget && (
+                            <>
+                                <div className={`mx-auto grid size-12 place-items-center rounded-full ${confirmationTarget.mode === 'delete' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>
+                                    {confirmationTarget.mode === 'delete' ? <Trash2 className="size-5" /> : <Power className="size-5" />}
+                                </div>
+                                <DialogPrimitive.Title className="mt-4 text-center text-lg font-semibold text-slate-900">
+                                    {confirmationTarget.mode === 'delete' ? 'Hapus akun pengguna?' : `${confirmationTarget.user.is_active ? 'Nonaktifkan' : 'Aktifkan kembali'} akun?`}
+                                </DialogPrimitive.Title>
+                                <DialogPrimitive.Description className="mt-2 text-center text-sm leading-6 text-slate-600">
+                                    {confirmationTarget.mode === 'delete'
+                                        ? confirmationTarget.user.has_booking_history
+                                            ? `Akun ${confirmationTarget.user.name} (${confirmationTarget.user.nrp_nip}) memiliki riwayat peminjaman. Jika dihapus, peminjaman yang diajukan dan notifikasi terkait ikut terhapus. Keterkaitan sebagai dosen PJ atau penyetuju pada peminjaman lain juga akan dihapus.`
+                                            : `Akun ${confirmationTarget.user.name} (${confirmationTarget.user.nrp_nip}) akan dihapus permanen. Notifikasi terkait akun juga akan dihapus.`
+                                        : `Status akun ${confirmationTarget.user.name} (${confirmationTarget.user.nrp_nip}) akan diubah menjadi ${confirmationTarget.user.is_active ? 'nonaktif' : 'aktif'}.`}
+                                </DialogPrimitive.Description>
+                                {actionError && (
+                                    <div role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+                                        {actionError}
+                                    </div>
+                                )}
+                                <div className="mt-6 flex justify-end gap-2">
+                                    <DialogPrimitive.Close
+                                        disabled={isProcessingConfirmation}
+                                        onClick={() => setActionError('')}
+                                        className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                                    >
+                                        Batal
+                                    </DialogPrimitive.Close>
+                                    <button
+                                        type="button"
+                                        disabled={isProcessingConfirmation}
+                                        onClick={confirmAccountAction}
+                                        className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${confirmationTarget.mode === 'delete' ? 'bg-rose-700 hover:bg-rose-800' : 'bg-[#10253f] hover:bg-[#183858]'}`}
+                                    >
+                                        {isProcessingConfirmation
+                                            ? 'Memproses...'
+                                            : confirmationTarget.mode === 'delete'
+                                              ? 'Hapus akun'
+                                              : confirmationTarget.user.is_active
+                                                ? 'Nonaktifkan akun'
+                                                : 'Aktifkan kembali'}
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </DialogPrimitive.Content>
+                </DialogPrimitive.Portal>
+            </DialogPrimitive.Root>
 
             {createOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">

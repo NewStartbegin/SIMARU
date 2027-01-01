@@ -21,10 +21,11 @@ interface Props {
     mode: 'create' | 'edit';
     user?: Pick<User, 'id' | 'name' | 'nrp_nip' | 'email' | 'role' | 'kategori' | 'no_hp' | 'is_active'>;
     onSuccess?: (password: string, name: string, nrpNip: string) => void;
+    onSaved?: () => void;
     onCancel?: () => void;
 }
 
-export default function UserForm({ mode, user, onSuccess, onCancel }: Props) {
+export default function UserForm({ mode, user, onSuccess, onSaved, onCancel }: Props) {
     const [showPassword, setShowPassword] = useState(false);
     const initialPassword = '';
     const form = useForm<FormData>({
@@ -46,7 +47,10 @@ export default function UserForm({ mode, user, onSuccess, onCancel }: Props) {
                 onSuccess: () => onSuccess?.(form.data.password, form.data.name, form.data.nrp_nip),
             });
         } else if (user) {
-            form.put(route('admin.users.update', user.id));
+            form.put(route('admin.users.update', user.id), {
+                preserveScroll: true,
+                onSuccess: () => onSaved?.(),
+            });
         }
     };
 

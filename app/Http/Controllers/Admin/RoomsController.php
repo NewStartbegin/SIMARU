@@ -156,8 +156,15 @@ class RoomsController extends Controller
         return back()->with('success', "Status ruangan {$room->kode} diubah menjadi ".($newStatus === Room::STATUS_TERSEDIA ? 'Tersedia.' : 'Maintenance.'));
     }
 
-    public function destroy(Request $request, Room $room): RedirectResponse
+    public function destroy(Request $request, string $roomId): RedirectResponse
     {
+        $room = Room::find($roomId);
+
+        if (! $room) {
+            return redirect()->route('admin.rooms.index')
+                ->with('status', 'Ruangan tersebut sudah tidak ditemukan. Daftar ruangan telah diperbarui.');
+        }
+
         $hasActiveBookings = $room->bookings()
             ->whereIn('status', [Booking::STATUS_MENUNGGU, Booking::STATUS_DISETUJUI])
             ->whereDate('tanggal', '>=', now()->toDateString())

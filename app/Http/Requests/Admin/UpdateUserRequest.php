@@ -38,11 +38,29 @@ class UpdateUserRequest extends FormRequest
     {
         return [
             'name.required' => 'Nama lengkap wajib diisi.',
+            'name.string' => 'Nama lengkap harus berupa teks.',
+            'name.max' => 'Nama lengkap maksimal :max karakter.',
             'nrp_nip.required' => 'NRP/NIM/NIP wajib diisi.',
+            'nrp_nip.string' => 'NRP/NIM/NIP harus berupa teks.',
+            'nrp_nip.max' => 'NRP/NIM/NIP maksimal :max karakter.',
             'nrp_nip.unique' => 'NRP/NIM/NIP sudah digunakan akun lain.',
+            'email.string' => 'Email harus berupa teks.',
             'email.email' => 'Format email tidak valid.',
+            'email.max' => 'Email maksimal :max karakter.',
             'email.unique' => 'Email sudah digunakan akun lain.',
+            'role.required' => 'Role sistem wajib dipilih.',
+            'role.in' => 'Role sistem yang dipilih tidak valid.',
             'kategori.required' => 'Kategori pengguna wajib dipilih untuk role User.',
+            'kategori.in' => 'Kategori pengguna yang dipilih tidak valid.',
+            'no_hp.string' => 'Nomor HP / WhatsApp harus berupa teks.',
+            'no_hp.max' => 'Nomor HP / WhatsApp maksimal :max karakter.',
+            'is_active.required' => 'Status akun wajib ditentukan.',
+            'is_active.boolean' => 'Status akun tidak valid.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'password.min' => 'Password minimal :min karakter.',
+            'password.letters' => 'Password harus mengandung setidaknya satu huruf.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung setidaknya satu angka.',
         ];
     }
 }

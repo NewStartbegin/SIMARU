@@ -21,7 +21,6 @@ class RoomsController extends Controller
         $tipe = trim((string) $request->query('tipe', ''));
         $lantai = trim((string) $request->query('lantai', ''));
         $kapasitasMin = $request->query('kapasitas_min');
-        $fasilitas = trim((string) $request->query('fasilitas', ''));
         $tanggal = trim((string) $request->query('tanggal', ''));
         $jamMulai = trim((string) $request->query('jam_mulai', ''));
         $jamSelesai = trim((string) $request->query('jam_selesai', ''));
@@ -41,21 +40,6 @@ class RoomsController extends Controller
             ->when($hanyaTersedia, fn ($q) => $q->where('status', Room::STATUS_TERSEDIA))
             ->orderBy('kode')
             ->get();
-
-        // Filter fasilitas di PHP agar kompatibel lintas SQLite & MySQL (case-insensitive)
-        if ($fasilitas !== '') {
-            $needle = mb_strtolower($fasilitas);
-            $rooms = $rooms->filter(function (Room $room) use ($needle) {
-                $list = is_array($room->fasilitas) ? $room->fasilitas : [];
-                foreach ($list as $item) {
-                    if (str_contains(mb_strtolower((string) $item), $needle)) {
-                        return true;
-                    }
-                }
-
-                return false;
-            })->values();
-        }
 
         // Cek ketersediaan jadwal bila user mengisi tanggal + jam
         $conflictingRoomIds = [];
@@ -87,25 +71,14 @@ class RoomsController extends Controller
             $roomsMapped = $roomsMapped->filter(fn ($r) => $r['slot_available'])->values();
         }
 
-        // Daftar unik semua fasilitas untuk dropdown/pilihan cepat
-        $allFacilities = Room::query()
-            ->pluck('fasilitas')
-            ->flatten()
-            ->filter()
-            ->unique()
-            ->sort()
-            ->values();
-
         return Inertia::render('User/Rooms/Index', [
             'rooms' => $roomsMapped,
-            'allFacilities' => $allFacilities,
             'hasTimeFilter' => $hasTimeFilter,
             'filters' => [
                 'search' => $search,
                 'tipe' => $tipe,
                 'lantai' => in_array($lantai, ['1', '2', '3', '4'], true) ? $lantai : '',
                 'kapasitas_min' => $kapasitasMin ? (string) $kapasitasMin : '',
-                'fasilitas' => $fasilitas,
                 'tanggal' => $tanggal,
                 'jam_mulai' => $jamMulai,
                 'jam_selesai' => $jamSelesai,

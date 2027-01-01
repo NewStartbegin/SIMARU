@@ -32,6 +32,11 @@ export function roomTypeLabel(tipe: RoomTipe | string): string {
     }
 }
 
+export function roomFloorLabel(location: string): string {
+    const floor = location.match(/\b(?:lantai|lt\.?)\s*([1-4])\b/i)?.[1];
+    return floor ? `Lantai ${floor}` : 'Lantai tidak diketahui';
+}
+
 export function kategoriLabel(kategori: UserKategori | string | null | undefined): string {
     switch (kategori) {
         case 'mahasiswa':

@@ -2,14 +2,13 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Building2, CalendarPlus, CheckCircle2, ChevronDown, Eye, MapPin, RotateCcw, Search, SlidersHorizontal, Users, XCircle } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
 import UserLayout from '@/layouts/UserLayout';
-import { roomStatusMeta, roomTypeLabel } from '@/lib/simaru';
+import { roomFloorLabel, roomStatusMeta, roomTypeLabel } from '@/lib/simaru';
 import { Room } from '@/types';
 
 interface Filters {
     search: string;
     tipe: string;
     kapasitas_min: string;
-    fasilitas: string;
     tanggal: string;
     jam_mulai: string;
     jam_selesai: string;
@@ -17,19 +16,12 @@ interface Filters {
     lantai: string;
 }
 
-const roomFloorLabel = (location: string) => {
-    const floor = location.match(/\b(?:lantai|lt\.?)\s*([1-4])\b/i)?.[1];
-    return floor ? `Lantai ${floor}` : 'Lantai tidak diketahui';
-};
-
 export default function UserRoomsIndex({
     rooms,
-    allFacilities,
     hasTimeFilter,
     filters,
 }: {
     rooms: Room[];
-    allFacilities: string[];
     hasTimeFilter: boolean;
     filters: Filters;
 }) {
@@ -40,7 +32,6 @@ export default function UserRoomsIndex({
         Number(Boolean(form.search.trim())) +
         Number(Boolean(form.tipe)) +
         Number(Boolean(form.kapasitas_min)) +
-        Number(Boolean(form.fasilitas)) +
         Number(Boolean(form.tanggal || form.jam_mulai || form.jam_selesai)) +
         Number(form.hanya_tersedia) +
         Number(Boolean(form.lantai));
@@ -52,7 +43,6 @@ export default function UserRoomsIndex({
                 search: nextForm.search || undefined,
                 tipe: nextForm.tipe || undefined,
                 kapasitas_min: nextForm.kapasitas_min || undefined,
-                fasilitas: nextForm.fasilitas || undefined,
                 tanggal: nextForm.tanggal || undefined,
                 jam_mulai: nextForm.jam_mulai || undefined,
                 jam_selesai: nextForm.jam_selesai || undefined,
@@ -74,7 +64,6 @@ export default function UserRoomsIndex({
             search: '',
             tipe: '',
             kapasitas_min: '',
-            fasilitas: '',
             tanggal: '',
             jam_mulai: '',
             jam_selesai: '',
@@ -110,7 +99,7 @@ export default function UserRoomsIndex({
             <div className="mb-6">
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight">Daftar Ruangan</h2>
                 <p className="mt-1 text-sm text-slate-500">
-                    Filter berdasarkan tanggal, jam pemakaian, tipe ruangan, kapasitas minimum, dan fasilitas yang dibutuhkan.
+                    Filter berdasarkan tanggal, jam pemakaian, tipe ruangan, dan kapasitas minimum.
                 </p>
             </div>
 
@@ -162,21 +151,6 @@ export default function UserRoomsIndex({
                                         placeholder="Contoh: 30"
                                         className={inputClass}
                                     />
-                                </div>
-                                <div className="sm:col-span-2">
-                                    <label className="mb-1 block text-xs font-medium text-slate-500">Fasilitas</label>
-                                    <input
-                                        list="simaru-facilities"
-                                        value={form.fasilitas}
-                                        onChange={(e) => setForm({ ...form, fasilitas: e.target.value })}
-                                        placeholder="Contoh: Proyektor, AC, PC..."
-                                        className={inputClass}
-                                    />
-                                    <datalist id="simaru-facilities">
-                                        {allFacilities.map((f) => (
-                                            <option key={f} value={f} />
-                                        ))}
-                                    </datalist>
                                 </div>
                             </div>
 

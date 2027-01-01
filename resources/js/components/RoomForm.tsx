@@ -17,6 +17,20 @@ const SUGGESTED_FACILITIES = [
     'Mikrofon',
 ];
 
+const getRoomLocationParts = (location: string) => {
+    const floorMatch = /(?:lantai|lt\.?)\s*([1-4])\b/i.exec(location);
+
+    if (!floorMatch || floorMatch.index === undefined) {
+        return { building: location, floor: '', detail: '' };
+    }
+
+    return {
+        building: location.slice(0, floorMatch.index).trim(),
+        floor: floorMatch[1],
+        detail: location.slice(floorMatch.index + floorMatch[0].length).trim(),
+    };
+};
+
 interface Props {
     mode: 'create' | 'edit';
     room?: Room;
@@ -27,6 +41,10 @@ interface Props {
 export default function RoomForm({ mode, room, onCancel, onSaved }: Props) {
     const [facilityInput, setFacilityInput] = useState('');
     const [previewUrl, setPreviewUrl] = useState<string | null>(room?.foto_url ?? null);
+    const initialLocation = getRoomLocationParts(room?.lokasi ?? '');
+    const [locationBuilding, setLocationBuilding] = useState(initialLocation.building);
+    const [locationFloor, setLocationFloor] = useState(initialLocation.floor);
+    const [locationDetail, setLocationDetail] = useState(initialLocation.detail);
 
     const form = useForm<{
         kode: string;
@@ -65,6 +83,10 @@ export default function RoomForm({ mode, room, onCancel, onSaved }: Props) {
             'fasilitas',
             form.data.fasilitas.filter((item) => item !== label)
         );
+    };
+
+    const updateLocation = (building: string, floor: string, detail: string) => {
+        form.setData('lokasi', [building.trim(), floor ? `Lantai ${floor}` : '', detail.trim()].filter(Boolean).join(' '));
     };
 
     const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -170,19 +192,79 @@ export default function RoomForm({ mode, room, onCancel, onSaved }: Props) {
                     <InputError message={form.errors.kapasitas} />
                 </div>
 
-                <div>
-                    <label htmlFor="lokasi" className={labelClass}>
-                        Lokasi / Lantai <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                        id="lokasi"
-                        value={form.data.lokasi}
-                        onChange={(e) => form.setData('lokasi', e.target.value)}
-                        className={fieldClass}
-                        placeholder="Contoh: Gedung Informatika Lantai 2"
-                    />
-                    <InputError message={form.errors.lokasi} />
-                </div>
+                {mode === 'edit' ? (
+                    <div className="sm:col-span-2">
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            <div>
+                                <label htmlFor="location-building" className={labelClass}>
+                                    Lokasi / Gedung <span className="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    id="location-building"
+                                    value={locationBuilding}
+                                    onChange={(e) => {
+                                        setLocationBuilding(e.target.value);
+                                        updateLocation(e.target.value, locationFloor, locationDetail);
+                                    }}
+                                    className={fieldClass}
+                                    placeholder="Contoh: Gedung Informatika"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="lokasi" className={labelClass}>
+                                    Lantai <span className="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    id="lokasi"
+                                    value={locationFloor}
+                                    required
+                                    onChange={(e) => {
+                                        setLocationFloor(e.target.value);
+                                        updateLocation(locationBuilding, e.target.value, locationDetail);
+                                    }}
+                                    className={fieldClass}
+                                >
+                                    <option value="">Pilih lantai</option>
+                                    {[1, 2, 3, 4].map((floor) => (
+                                        <option key={floor} value={String(floor)}>
+                                            Lantai {floor}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="location-detail" className={labelClass}>
+                                    Detail lokasi
+                                </label>
+                                <input
+                                    id="location-detail"
+                                    value={locationDetail}
+                                    onChange={(e) => {
+                                        setLocationDetail(e.target.value);
+                                        updateLocation(locationBuilding, locationFloor, e.target.value);
+                                    }}
+                                    className={fieldClass}
+                                    placeholder="Opsional, mis. Sayap Barat"
+                                />
+                            </div>
+                        </div>
+                        <InputError message={form.errors.lokasi} />
+                    </div>
+                ) : (
+                    <div>
+                        <label htmlFor="lokasi" className={labelClass}>
+                            Lokasi / Lantai <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                            id="lokasi"
+                            value={form.data.lokasi}
+                            onChange={(e) => form.setData('lokasi', e.target.value)}
+                            className={fieldClass}
+                            placeholder="Contoh: Gedung Informatika Lantai 2"
+                        />
+                        <InputError message={form.errors.lokasi} />
+                    </div>
+                )}
 
                 <div>
                     <label htmlFor="status" className={labelClass}>

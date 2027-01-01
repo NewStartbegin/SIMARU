@@ -259,7 +259,11 @@ class UsersController extends Controller
         $validated = $request->validate([
             'new_password' => ['required', Password::min(8)->letters()->mixedCase()->numbers()],
         ], [
+            'new_password.required' => 'Password baru wajib diisi.',
             'new_password.min' => 'Password reset minimal 8 karakter dengan huruf besar, huruf kecil, dan angka.',
+            'password.letters' => 'Password harus mengandung setidaknya satu huruf.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung setidaknya satu angka.',
         ]);
 
         $plainPassword = $validated['new_password'];
