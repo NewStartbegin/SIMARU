@@ -76,18 +76,6 @@ export default function UserRoomsShow({
                             <p className="mt-4 text-sm leading-6 text-slate-600">{room.deskripsi}</p>
                         )}
 
-                        {room.fasilitas && room.fasilitas.length > 0 && (
-                            <div className="mt-5 border-t border-slate-100 pt-5">
-                                <p className="text-xs font-semibold tracking-wider text-slate-500">FASILITAS TERSEDIA</p>
-                                <div className="mt-2.5 flex flex-wrap gap-2">
-                                    {room.fasilitas.map((f) => (
-                                        <span key={f} className="rounded-xl bg-cyan-50 px-3 py-1.5 text-xs font-medium text-cyan-900">
-                                            {f}
-                                        </span>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
                     </div>
                 </section>
 

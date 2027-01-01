@@ -4,7 +4,7 @@ import { Building2, ChevronDown, Eye, MapPin, Pencil, Plus, Search, ShieldAlert,
 import { useEffect, useRef, useState } from 'react';
 import AdminLayout from '@/layouts/AdminLayout';
 import RoomForm from '@/components/RoomForm';
-import { roomStatusMeta, roomTypeLabel } from '@/lib/simaru';
+import { roomFloorLabel, roomStatusMeta, roomTypeLabel } from '@/lib/simaru';
 import { Paginated, Room } from '@/types';
 
 type RoomDialog =
@@ -27,6 +27,8 @@ export default function AdminRoomsIndex({ rooms, filters }: Props) {
     const [lantai, setLantai] = useState(filters.lantai ?? '');
     const [actionError, setActionError] = useState('');
     const [activeDialog, setActiveDialog] = useState<RoomDialog>(null);
+    const [isDeletingRoom, setIsDeletingRoom] = useState(false);
+    const isDeletingRoomRef = useRef(false);
     const filterDropdown = useRef<HTMLDetailsElement>(null);
     const activeFilterCount = Number(Boolean(tipe)) + Number(Boolean(status));
 
@@ -107,10 +109,17 @@ export default function AdminRoomsIndex({ rooms, filters }: Props) {
                 { preserveScroll: true, onSuccess: () => setActiveDialog(null) },
             );
         } else {
+            if (isDeletingRoomRef.current) return;
+            isDeletingRoomRef.current = true;
+            setIsDeletingRoom(true);
             router.delete(route('admin.rooms.destroy', activeDialog.room.id), {
                 preserveScroll: true,
                 onSuccess: () => setActiveDialog(null),
                 onError: (errors) => setActionError(errors.room ?? 'Ruangan tidak dapat dihapus.'),
+                onFinish: () => {
+                    isDeletingRoomRef.current = false;
+                    setIsDeletingRoom(false);
+                },
             });
         }
     };
@@ -268,6 +277,10 @@ export default function AdminRoomsIndex({ rooms, filters }: Props) {
                                     <div className="flex min-w-0 items-start justify-between gap-3">
                                         <div className="min-w-0">
                                             <h3 className="truncate text-base font-semibold text-slate-900">{displayName}</h3>
+                                            <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                                                <MapPin className="size-3.5 shrink-0" />
+                                                {roomFloorLabel(room.lokasi)}
+                                            </p>
                                         </div>
                                         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                                             <Users className="size-3.5" />
@@ -487,14 +500,17 @@ export default function AdminRoomsIndex({ rooms, filters }: Props) {
                                     </button>
                                     <button
                                         type="button"
+                                        disabled={isDeletingRoom}
                                         onClick={submitConfirmation}
-                                        className={`h-10 rounded-lg px-3 text-sm font-semibold text-white ${
+                                        className={`h-10 rounded-lg px-3 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60 ${
                                             activeDialog.mode === 'delete'
                                                 ? 'bg-rose-600 hover:bg-rose-700'
                                                 : 'bg-amber-600 hover:bg-amber-700'
                                         }`}
                                     >
-                                        {activeDialog.mode === 'delete' ? 'Ya, hapus' : 'Ya, ubah status'}
+                                        {activeDialog.mode === 'delete'
+                                            ? isDeletingRoom ? 'Menghapus...' : 'Ya, hapus'
+                                            : 'Ya, ubah status'}
                                     </button>
                                 </div>
                             </div>

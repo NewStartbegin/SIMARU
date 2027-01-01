@@ -101,6 +101,30 @@ class SimaruAccessTest extends TestCase
             );
     }
 
+    public function test_user_room_list_ignores_facility_filter(): void
+    {
+        $user = User::factory()->create();
+        $roomWithProjector = $this->createRoom([
+            'kode' => 'IF-ROOM-A',
+            'fasilitas' => ['Proyektor'],
+        ]);
+        $roomWithoutProjector = $this->createRoom([
+            'kode' => 'IF-ROOM-B',
+            'fasilitas' => ['AC'],
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('user.rooms.index', ['fasilitas' => 'Proyektor']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('User/Rooms/Index')
+                ->has('rooms', 2)
+                ->where('rooms.0.id', $roomWithProjector->id)
+                ->where('rooms.1.id', $roomWithoutProjector->id)
+                ->missing('allFacilities')
+                ->missing('filters.fasilitas')
+            );
+    }
+
     public function test_room_update_keeps_name_capacity_and_facilities_when_optional_fields_are_blank(): void
     {
         $admin = User::factory()->admin()->create();
@@ -125,6 +149,23 @@ class SimaruAccessTest extends TestCase
         $this->assertSame('Lab Jaringan', $room->nama);
         $this->assertSame(28, $room->kapasitas);
         $this->assertSame(['Proyektor', 'AC'], $room->fasilitas);
+    }
+
+    public function test_repeated_room_delete_returns_a_friendly_response_instead_of_404(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $room = $this->createRoom();
+        $url = route('admin.rooms.destroy', $room);
+
+        $this->actingAs($admin)
+            ->delete($url)
+            ->assertRedirect(route('admin.rooms.index'));
+
+        $this->delete($url)
+            ->assertRedirect(route('admin.rooms.index'))
+            ->assertSessionHas('status', 'Ruangan tersebut sudah tidak ditemukan. Daftar ruangan telah diperbarui.');
+
+        $this->assertDatabaseMissing('rooms', ['id' => $room->id]);
     }
 
     public function test_admin_user_list_marks_users_with_related_booking_history(): void
@@ -329,6 +370,35 @@ class SimaruAccessTest extends TestCase
             ->assertRedirect(route('admin.users.index'));
 
         $this->assertDatabaseMissing('users', ['id' => $created->id]);
+    }
+
+    public function test_admin_user_password_validation_errors_are_in_indonesian(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $user = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->put(route('admin.users.update', $user), [
+                'name' => $user->name,
+                'nrp_nip' => $user->nrp_nip,
+                'email' => 'email-tidak-valid',
+                'role' => 'user',
+                'kategori' => 'mahasiswa',
+                'no_hp' => '',
+                'is_active' => true,
+                'password' => 'lowercase123',
+                'password_confirmation' => 'lowercase123',
+            ])
+            ->assertSessionHasErrors([
+                'email' => 'Format email tidak valid.',
+                'password' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            ]);
+
+        $this->post(route('admin.users.reset-password', $user), [
+            'new_password' => 'lowercase123',
+        ])->assertSessionHasErrors([
+            'new_password' => 'Password harus mengandung huruf besar dan huruf kecil.',
+        ]);
     }
 
     public function test_last_active_admin_cannot_be_deactivated(): void
